@@ -1,10 +1,15 @@
-import { Button } from "@/components/ui/button";
-import Image from "next/image";
+import { Button } from "@/components/ui/button"
+import Logout from "@/module/auth/components/logout"
+import { requireAuth } from "@/module/auth/utils/auth-utils"
 
-export default function Home() {
+export default async function Home() {
+  await requireAuth()
+
   return (
-    <div className="justify-center items-center flex">
-      <Button>Click</Button>
+    <div className="flex h-screen flex-col items-center justify-center">
+      <Logout>
+        <Button>Logout</Button>
+      </Logout>
     </div>
-  );
+  )
 }
