@@ -30,7 +30,7 @@ export const fetchUserContributions = async (username: string, token: string) =>
     const query = `
     query($username: String!) {
         user(login: $username) {
-            contributionCollection {
+            contributionsCollection {
                 contributionCalendar {
                     totalContributions
                     weeks {
@@ -45,9 +45,9 @@ export const fetchUserContributions = async (username: string, token: string) =>
         }
     }
     `
-    interface contrbutionData {
+    interface contributionData {
         user: {
-            contributionCollection: {
+            contributionsCollection: {
                 contributionCalendar: {
                     totalContributions: number;
                     weeks: {
@@ -63,10 +63,11 @@ export const fetchUserContributions = async (username: string, token: string) =>
     }
 
     try {
-        const response: contrbutionData = await octokit.graphql(query, { username });
-        return response.user.contributionCollection.contributionCalendar;
+        const response: contributionData = await octokit.graphql(query, { username });
+        return response.user.contributionsCollection.contributionCalendar;
     } catch (error) {
         console.error("Error fetching user contributions:", error);
+        return null;
     }
 }
 

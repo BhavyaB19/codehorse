@@ -5,7 +5,6 @@ import { headers } from "next/headers";
 import prisma from "@/lib/db";
 import { Octokit } from "octokit";
 
-
 export const getDashboardStats = async () => {
     try {
         const session = await auth.api.getSession({
@@ -24,7 +23,7 @@ export const getDashboardStats = async () => {
         // TODO: Fetch total no of repos from db
         const totalRepos = 30
 
-        const calendar = await fetchUserContributions(githubToken, user.login);
+        const calendar = await fetchUserContributions(user.login, githubToken);
         const totalCommits = calendar?.totalContributions || 0;
 
         // Count prs from db or github
@@ -58,7 +57,7 @@ export const getMonthlyActivity = async () => {
         // Get users github username
         const {data: user} = await octokit.rest.users.getAuthenticated();
 
-        const calendar = await fetchUserContributions(githubToken, user.login);
+        const calendar = await fetchUserContributions(user.login, githubToken);
         if (!calendar) {
             return []
         }
@@ -139,5 +138,42 @@ export const getMonthlyActivity = async () => {
     } catch (error) {
         console.error("Error fetching monthly activity:", error);
         return []
+    }
+}
+
+export const getContributionStats = async () => {
+    try {
+        const session = await auth.api.getSession({
+            headers: await headers()
+        }); 
+        if (!session) {
+            throw new Error("Unauthorized");
+        }
+
+        const githubToken = await generateGithubToken();
+        const octokit = new Octokit({ auth: githubToken });
+
+        const {data: user} = await octokit.rest.users.getAuthenticated();
+        const username = user.login;
+        const calendar = await fetchUserContributions(user.login, githubToken);
+        if (!calendar) {
+            return null
+        }
+
+        const contributions = calendar.weeks.flatMap((week: any) =>
+            week.contributionDays.map((day: any) => ({
+                date: day.date,
+                count: day.contributionCount,
+                color: day.color,
+                level: Math.min(4, Math.floor(day.contributionCount / 3)) // Convert to levels 0-4 
+            }))
+        );
+        return {
+            contributions, totalContributions: calendar.totalContributions
+        }
+        
+    } catch (error) {
+        console.error("Error fetching contribution stats:", error);
+        return null
     }
 }
