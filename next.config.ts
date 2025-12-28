@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
     "https://thecate-mayme-unlingering.ngrok-free.dev",
     "http://thecate-mayme-unlingering.ngrok-free.dev",
   ],
+  cacheComponents: true,
 };
 
 export default nextConfig;
