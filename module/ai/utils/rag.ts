@@ -1,10 +1,10 @@
 import { pineconeIndex } from "@/lib/pinecone";
 import { embed } from "ai";
-import { google } from "@ai-sdk/google";
+import { openai } from "@ai-sdk/openai";
 
 export const generateEmbedding = async (texts: string) => {
     const { embedding } = await embed({
-        model: google.textEmbeddingModel("text-embedding-004"),
+        model: openai.embedding('text-embedding-3-small'),
         value: texts
     })
     return embedding;
