@@ -3,7 +3,7 @@
 import { inngest } from "@/inngest/client";
 import prisma from "@/lib/db";
 import { getPullRequestDiff } from "@/module/github/lib/github";
-import { includes, success } from "zod";
+import { cancreateReview, incrementReviewCount } from "@/module/payment/lib/subscription";
 
 export const reviewPullRequest = async (owner: string, repo: string, prNumber: number) => {
     try {
@@ -29,6 +29,11 @@ export const reviewPullRequest = async (owner: string, repo: string, prNumber: n
             return;
         }
 
+        const canReview = await cancreateReview(repository.user.id, repository.id);
+        if (!canReview) {
+            throw new Error(`Review limit reached for repository ${owner}/${repo}. Please upgrade your subscription or wait until the limit resets.`);
+        }
+
         const githubAccount = repository.user.accounts[0];
         if (!githubAccount) {
             throw new Error(`GitHub account not found for user ${repository.user.name}`);
@@ -46,6 +51,8 @@ export const reviewPullRequest = async (owner: string, repo: string, prNumber: n
                 userId: repository.user.id,
             }
         })
+
+        await incrementReviewCount(repository.user.id, repository.id);
 
         return {success: true, message: `Review requested for ${owner}/${repo}#${prNumber} - ${title}`};
 

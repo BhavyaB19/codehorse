@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { createWebhook, getRepositories } from "@/module/github/lib/github";
 import { inngest } from "@/inngest/client";
+import { canConnectRepository, decrementRepositoryCount, incrementRepositoryCount } from "@/module/payment/lib/subscription";
 
 export const fetchRepositories = async (page: number = 1, perPage: number = 10) => {
     const session = await auth.api.getSession({ 
@@ -34,7 +35,12 @@ export const connectRepository = async (owner: string, repo: string, githubId: n
     if (!session) {
         throw new Error("Unauthorized");
     }
+
     // TODO: Check if user can connect more repositories based on their plan
+    const canConnect = await canConnectRepository(session.user.id);
+    if (!canConnect) {
+        throw new Error("Repository connection limit reached. Please upgrade your subscription to connect more repositories.");
+    }
 
     const webhook = await createWebhook(owner, repo);
     if (webhook) {
@@ -48,20 +54,22 @@ export const connectRepository = async (owner: string, repo: string, githubId: n
                 userId: session.user.id,
             }
         })
-    }
+    
 
-    // TODO: Increment repository count for usage tracking
+        //Increment repository count for usage tracking
+        await incrementRepositoryCount(session.user.id);
 
-    // Trigger Repository Indexing for RAG (Fire and Forget)
-    try {
-        await inngest.send({
-            name: "repository.connected",
-            data: {
-                owner, repo, userId: session.user.id
-            }
-        })
-    } catch (error) {
-        console.error("Failed to trigger repository indexing:", error);
+        // Trigger Repository Indexing for RAG (Fire and Forget)
+        try {
+            await inngest.send({
+                name: "repository.connected",
+                data: {
+                    owner, repo, userId: session.user.id
+                }
+            })
+        } catch (error) {
+            console.error("Failed to trigger repository indexing:", error);
+        }
     }
 
     return webhook
