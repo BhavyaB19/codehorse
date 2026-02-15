@@ -5,7 +5,6 @@ import { generateText } from "ai";
 import { openai } from "@ai-sdk/openai";
 import { google } from "@ai-sdk/google";
 import prisma from "@/lib/db";
-import { success } from "zod";
 
 export const generateReview = inngest.createFunction(
     {id: "generate-review", concurrency: 5},
@@ -63,7 +62,7 @@ export const generateReview = inngest.createFunction(
             return text;
         })
         await step.run("post-comment", async () => {
-            await postReviewComment(token, owner, repo, prNumber, review);
+            await postReviewComment(token as string, owner, repo, prNumber, review);
         })
 
         await step.run("save-review", async () => {
