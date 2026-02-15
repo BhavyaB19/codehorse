@@ -1,7 +1,8 @@
-import { betterAuth, email } from "better-auth";
+import { betterAuth} from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import prisma from "./db";
-import { polar, checkout, portal, usage, webhooks, polarClient } from "@polar-sh/better-auth"
+import { polar, checkout, portal, usage, webhooks } from "@polar-sh/better-auth"
+import { polarClient } from "@/module/payment/config/polar";
 import { updatePolarCustomerId, updateUserTier } from "@/module/payment/lib/subscription";
 
 const isHttps = (process.env.NEXT_PUBLIC_APP_BASE_URL?.startsWith("https"));
