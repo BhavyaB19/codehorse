@@ -17,6 +17,7 @@ export const auth = betterAuth({
         }
     }, 
     trustedOrigins: [
+        "https://codehorse-ps8j.vercel.app",
         "http://localhost:3000",
         "https://thecate-mayme-unlingering.ngrok-free.dev",
         "http://thecate-mayme-unlingering.ngrok-free.dev",
