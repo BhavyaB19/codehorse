@@ -31,7 +31,7 @@ export const cancelSubscription = async () => {
 
     try {
         // Cancel at end of current billing cycle so user retains access until then
-        await razorpay.subscriptions.cancel(user.razorpaySubscriptionId, false);
+        await razorpay().subscriptions.cancel(user.razorpaySubscriptionId, false);
 
         // Update our DB
         await prisma.user.update({
