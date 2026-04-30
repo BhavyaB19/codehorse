@@ -3,7 +3,7 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import prisma from "@/lib/db";
-import razorpay from "../config/razorpay";
+import getRazorpay from "../config/razorpay";
 import { getRemainingLimits, updateUserTier } from "../lib/subscription";
 
 export interface SubscriptionData {
@@ -89,7 +89,7 @@ export const syncSubscriptionStatus = async() => {
     }
 
     try {
-        const subscription = await razorpay.subscriptions.fetch(
+        const subscription = await getRazorpay().subscriptions.fetch(
             user.razorpaySubscriptionId
         );
 
