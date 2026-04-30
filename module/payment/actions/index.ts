@@ -3,7 +3,7 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import prisma from "@/lib/db";
-import { polarClient } from "../config/polar";
+import razorpay from "../config/razorpay";
 import { getRemainingLimits, updateUserTier } from "../lib/subscription";
 
 export interface SubscriptionData {
@@ -13,8 +13,8 @@ export interface SubscriptionData {
         email: string;
         subscriptionTier: string;
         subscriptionStatus: string | null;
-        polarCustomerId: string | null;
-        polarSubscriptionId: string | null;
+        razorpayCustomerId: string | null;
+        razorpaySubscriptionId: string | null;
     } | null;
     limits: {
         tier: "FREE" | "PRO";
@@ -33,6 +33,9 @@ export interface SubscriptionData {
     }
 }
 
+/**
+ * Fetches the current user's subscription data including tier, status, and usage limits.
+ */
 export const getSubscriptionData = async (): Promise<SubscriptionData> => {
     const session = await auth.api.getSession({ 
         headers: await headers()
@@ -56,13 +59,20 @@ export const getSubscriptionData = async (): Promise<SubscriptionData> => {
             email: user.email,
             subscriptionTier: user.subscriptionTier || "FREE",
             subscriptionStatus: user.subscriptionStatus || null,
-            polarCustomerId: user.polarCustomerId || null,
-            polarSubscriptionId: user.polarSubscriptionId || null,
+            razorpayCustomerId: user.razorpayCustomerId || null,
+            razorpaySubscriptionId: user.razorpaySubscriptionId || null,
         }, 
         limits
     }
 }
 
+/**
+ * Syncs subscription status with Razorpay.
+ * Fetches the latest subscription state from Razorpay API and updates our DB accordingly.
+ * 
+ * Razorpay subscription statuses:
+ * - created, authenticated, active, pending, halted, cancelled, completed, expired, paused
+ */
 export const syncSubscriptionStatus = async() => {
     const session = await auth.api.getSession({
         headers: await headers()
@@ -74,33 +84,38 @@ export const syncSubscriptionStatus = async() => {
     const user = await prisma.user.findUnique({
         where: { id: session.user.id },
     })
-    if (!user || !user.polarCustomerId) {
-        return { success: false, message: "No Polar customer ID found" };
+    if (!user || !user.razorpaySubscriptionId) {
+        return { success: false, message: "No Razorpay subscription found" };
     }
 
     try {
-        const result = await polarClient.subscriptions.list({
-            customerId: user.polarCustomerId,
-        })
-        const subscriptions = result.result?.items || [];
+        const subscription = await razorpay.subscriptions.fetch(
+            user.razorpaySubscriptionId
+        );
 
-        // Find the most relevant subscriptions (active or most recent)
-        const activeSub = subscriptions.find((sub : any) => sub.status === "ACTIVE");
-        const latestSub = subscriptions[0]; // Assuming API returns sorted or we sort them
+        const status = subscription.status;
 
-        if (activeSub) {
-            await updateUserTier(user.id, "PRO", "ACTIVE", activeSub.id);
+        // Map Razorpay status to our tier/status model
+        if (status === "active" || status === "authenticated") {
+            await updateUserTier(user.id, "PRO", "ACTIVE", subscription.id);
             return { success: true, status: "ACTIVE" };
-        } else if (latestSub) {
-            const status = latestSub.status === "canceled" ? "CANCELED" : "EXPIRED";
-            if (latestSub.status !== 'active') {
-                await updateUserTier(user.id, "FREE", status, latestSub.id);
-            }
-            return { success: true, status: status };
+        } else if (status === "cancelled") {
+            await updateUserTier(user.id, "FREE", "CANCELED", subscription.id);
+            return { success: true, status: "CANCELED" };
+        } else if (status === "halted" || status === "completed" || status === "expired") {
+            await updateUserTier(user.id, "FREE", "EXPIRED", subscription.id);
+            return { success: true, status: "EXPIRED" };
+        } else if (status === "paused") {
+            await updateUserTier(user.id, user.subscriptionTier as any, "PAUSED" as any, subscription.id);
+            return { success: true, status: "PAUSED" };
+        } else if (status === "pending") {
+            await updateUserTier(user.id, user.subscriptionTier as any, "ACTIVE", subscription.id);
+            return { success: true, status: "PENDING" };
         }
-        return { success: true, status: "NO_SUBSCRIPTION" };
+
+        return { success: true, status: status?.toUpperCase() || "UNKNOWN" };
     } catch (error) {
         console.error("Error syncing subscription status:", error);
-        return { success: false, message: "Failed to sync with polar" };
+        return { success: false, message: "Failed to sync with Razorpay" };
     }
 }

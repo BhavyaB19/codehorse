@@ -1,6 +1,6 @@
 "use client"
 import {useState, useEffect} from 'react'
-import { Github, BookOpen, Settings, Moon, Sun, LogOut} from 'lucide-react'
+import { Github, BookOpen, Settings, Moon, Sun, LogOut, CreditCard} from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { usePathname } from 'next/navigation'
 import { useSession } from '@/lib/auth-client'
@@ -48,7 +48,7 @@ const { data: session } = useSession();
         {
             title: 'Subscription',
             url: '/dashboard/subscription',
-            icon: BookOpen
+            icon: CreditCard
         }
     ]
 
