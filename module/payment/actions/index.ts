@@ -30,7 +30,7 @@ export interface SubscriptionData {
                 canAdd: boolean;
             }
         }
-    }
+    } | null;
 }
 
 /**
@@ -93,7 +93,7 @@ export const syncSubscriptionStatus = async() => {
             user.razorpaySubscriptionId
         );
 
-        const status = subscription.status;
+        const status = subscription.status as string;
 
         // Map Razorpay status to our tier/status model
         if (status === "active" || status === "authenticated") {

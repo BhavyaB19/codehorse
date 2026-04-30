@@ -34,7 +34,7 @@ async function createPlan() {
         console.log("✅ Plan created successfully!");
         console.log(`   Plan ID: ${plan.id}`);
         console.log(`   Name: ${plan.item.name}`);
-        console.log(`   Amount: ₹${plan.item.amount / 100}/month`);
+        console.log(`   Amount: ₹${plan.item.amount as number / 100}/month`);
         console.log("");
         console.log(`👉 Add this to your .env file:`);
         console.log(`   RAZORPAY_PLAN_ID=${plan.id}`);
