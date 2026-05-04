@@ -32,8 +32,8 @@ model User {
   usage           UserUsage?
   subscriptionTier      String   @default("FREE")   // free, pro, enterprise
   subscriptionStatus    String?  // active, canceled, expired
-  polarCustomerId       String?  @unique
-  polarSubscriptionId   String?  @unique
+  razorpayCustomerId       String?  @unique
+  razorpaySubscriptionId   String?  @unique
 
   @@unique([email])
   @@map("user")

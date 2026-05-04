@@ -9,7 +9,7 @@ import { getReviews } from "@/module/review/actions";
 import { formatDistanceToNow } from "date-fns"; 
 
 const ReviewsPage = () => {
-    const { data: reviews, isLoading } = useQuery({
+    const { data: reviews = [], isLoading } = useQuery({
         queryKey: ["reviews"],
         queryFn: async () => {
             return await getReviews()

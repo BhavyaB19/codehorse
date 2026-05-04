@@ -155,25 +155,26 @@ export const updateUserTier = async (
     userId: string,
     tier: SubscriptionTier,
     status: SubscriptionStatus,
-    polarSubscriptionId?: string
+    razorpaySubscriptionId?: string
 ): Promise<void> => {
     await prisma.user.update({
         where: { id: userId },
         data: {
             subscriptionTier: tier,
             subscriptionStatus: status,
+            ...(razorpaySubscriptionId && { razorpaySubscriptionId }),
         }
     })
 }
 
-export const updatePolarCustomerId = async (
+export const updateRazorpayCustomerId = async (
     userId: string,
-    polarCustomerId: string
+    razorpayCustomerId: string
 ) : Promise<void> => {
     await prisma.user.update({
         where: { id: userId },
         data: {
-            polarCustomerId,
+            razorpayCustomerId,
         }
     })
 }
