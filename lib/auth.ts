@@ -12,8 +12,12 @@ export const auth = betterAuth({
     }),
     socialProviders: {
         github: {
-            clientId: isProd ? process.env.GITHUB_CLIENT_ID! : process.env.GITHUB_CLIENT_ID_DEV!,
-            clientSecret: isProd ? process.env.GITHUB_CLIENT_SECRET! : process.env.GITHUB_CLIENT_SECRET_DEV!,
+            clientId: isProd
+                ? process.env.GITHUB_CLIENT_ID!
+                : process.env.GITHUB_CLIENT_ID_DEV!,
+            clientSecret: isProd
+                ? process.env.GITHUB_CLIENT_SECRET!
+                : process.env.GITHUB_CLIENT_SECRET_DEV!,
             scope: ['repo'],
         }
     }, 
