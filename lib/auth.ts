@@ -30,5 +30,5 @@ export const auth = betterAuth({
     cookies: {
         secure: isHttps,
         sameSite: "lax",
-    }
+    },
 });

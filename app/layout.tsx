@@ -42,7 +42,7 @@ export default function RootLayout({
               {children}
               <Toaster/>
             </ThemeProvider>
-          </QueryProvider>
+        </QueryProvider>
         </Suspense>
         
       </body>

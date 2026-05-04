@@ -19,16 +19,21 @@ model Test {
 }
 
 model User {
-  id            String    @id
-  name          String
-  email         String
-  emailVerified Boolean   @default(false)
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  sessions      Session[]
-  accounts      Account[]
-  repositories  Repository[]
+  id              String    @id
+  name            String
+  email           String
+  emailVerified   Boolean   @default(false)
+  image           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  sessions        Session[]
+  accounts        Account[]
+  repositories    Repository[]
+  usage           UserUsage?
+  subscriptionTier      String   @default("FREE")   // free, pro, enterprise
+  subscriptionStatus    String?  // active, canceled, expired
+  razorpayCustomerId       String?  @unique
+  razorpaySubscriptionId   String?  @unique
 
   @@unique([email])
   @@map("user")
@@ -113,4 +118,16 @@ model Review {
 
   @@index([repositoryId])
   @@map("review")
+}
+
+model UserUsage {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repositoryCount Int      @default(0)
+  reviewCounts    Json     @default("{}") // { "repoId": count }
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("user_usage")
 }
