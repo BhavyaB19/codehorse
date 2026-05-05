@@ -20,8 +20,9 @@ export const getDashboardStats = async () => {
         // Get users github username
         const {data: user} = await octokit.rest.users.getAuthenticated();
 
-        // TODO: Fetch total no of repos from db
-        const totalRepos = 30
+        // Fetch total no of repos from db
+        const repos = await prisma.repository.findMany({ where: { userId: session.user.id } });
+        const totalRepos = repos.length;
 
         const calendar = await fetchUserContributions(user.login, githubToken);
         const totalCommits = calendar?.totalContributions || 0;
@@ -33,8 +34,15 @@ export const getDashboardStats = async () => {
         });
         const totalPRs = prs.total_count;
 
-        // TODO: Count ai reviews from db
-        const totalAIReviews = 44
+        // Count ai reviews from db
+        const repoIds = repos.map((repo: any) => repo.id);
+        const totalAIReviews = await prisma.review.count({ 
+            where: { 
+                repositoryId: {     
+                    in: repoIds
+                },
+            }
+        });
 
         return { totalRepos, totalCommits, totalPRs, totalAIReviews };
     } catch (error) {
