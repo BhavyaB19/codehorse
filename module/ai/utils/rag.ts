@@ -71,3 +71,15 @@ export const retrieveContext = async (query: string, repoId: string, topK: numbe
     })
     return results.matches.map(match => match.metadata?.content as string).filter(Boolean);
 }
+
+export const deleteRepositoryFromPinecone = async (repoId: string) => {
+    try {
+        await pineconeIndex.deleteMany({
+            repoId
+        });
+
+        console.log(`Deleted vectors for repo ${repoId}`);
+    } catch (error) {
+        console.error(`Failed to delete repository from Pinecone:`, error);
+    }
+};
