@@ -17,10 +17,13 @@ export async function POST(req: NextRequest) {
 
             const [owner, repoName] = repo.split("/");
 
-            if (action === "opened" || action === "synchronized") {
-                reviewPullRequest(owner, repoName, prNumber)
-                .then(() => console.log(`Review completed for ${repo} #${prNumber}`))
-                .catch(error => console.error(`Error completing review for ${repo} #${prNumber}: ${error}`))
+            if (action === "opened" || action === "synchronize") {
+                try {
+                    await reviewPullRequest(owner, repoName, prNumber);
+                    console.log(`Review requested for ${repo} #${prNumber}`);
+                } catch (error) {
+                    console.error(`Error requesting review for ${repo} #${prNumber}: ${error}`);
+                }
             }
         }
         // TODO: Handle other GitHub webhook events like push, pull_request, etc.
