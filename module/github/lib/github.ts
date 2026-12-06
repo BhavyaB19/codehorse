@@ -193,6 +193,40 @@ export const getPullRequestDiff = async (token: string, owner: string, repo: str
     }
 }
 
+// Files changed by a PR (paginated - listFiles returns max 100 per page),
+// plus the merge commit so content can be fetched as it was merged.
+export const getPullRequestChangedFiles = async (token: string, owner: string, repo: string, prNumber: number) => {
+    const octokit = new Octokit({ auth: token });
+    const { data: pr } = await octokit.rest.pulls.get({ owner, repo, pull_number: prNumber });
+    const files = await octokit.paginate(octokit.rest.pulls.listFiles, {
+        owner,
+        repo,
+        pull_number: prNumber,
+        per_page: 100,
+    });
+    return {
+        mergeCommitSha: pr.merge_commit_sha,
+        files: files.map(f => ({
+            path: f.filename,
+            status: f.status, // added | removed | modified | renamed | copied | changed | unchanged
+            previousPath: f.previous_filename,
+        })),
+    };
+}
+
+// Returns null for missing files, directories, or files > 1MB (no inline content).
+export const getFileContentAtRef = async (token: string, owner: string, repo: string, path: string, ref?: string) => {
+    const octokit = new Octokit({ auth: token });
+    try {
+        const { data } = await octokit.rest.repos.getContent({ owner, repo, path, ref: ref ?? undefined });
+        if (Array.isArray(data) || data.type !== "file" || !data.content) return null;
+        return Buffer.from(data.content, 'base64').toString('utf-8');
+    } catch (error) {
+        if ((error as { status?: number }).status === 404) return null;
+        throw error;
+    }
+}
+
 export const postReviewComment = async (
     token: string,
     owner: string, 

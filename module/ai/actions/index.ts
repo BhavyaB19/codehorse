@@ -5,6 +5,23 @@ import prisma from "@/lib/db";
 import { getPullRequestDiff } from "@/module/github/lib/github";
 import { cancreateReview, incrementReviewCount } from "@/module/payment/lib/subscription";
 
+// Re-index the files a merged PR changed, so review context stays current.
+// Doesn't count against review limits.
+export const reindexMergedPullRequest = async (owner: string, repo: string, prNumber: number) => {
+    const repository = await prisma.repository.findFirst({
+        where: { owner, name: repo },
+        select: { userId: true }
+    })
+    if (!repository) {
+        console.error(`Repository ${owner}/${repo} not found in database, skipping re-index`);
+        return;
+    }
+    await inngest.send({
+        name: "pr.merged",
+        data: { owner, repo, prNumber, userId: repository.userId }
+    })
+}
+
 export const reviewPullRequest = async (owner: string, repo: string, prNumber: number) => {
     try {
         const repository = await prisma.repository.findFirst({

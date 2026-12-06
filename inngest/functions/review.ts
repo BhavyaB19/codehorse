@@ -1,8 +1,8 @@
 import { inngest } from "../client";
 import { getPullRequestDiff, postReviewComment } from "@/module/github/lib/github";
-import { retrieveContext } from "@/module/ai/utils/rag";
+import { retrieveContextForPR } from "@/module/ai/utils/rag";
+import { filterDiff } from "@/module/ai/utils/diff";
 import { generateText } from "ai";
-import { openai } from "@ai-sdk/openai";
 import { google } from "@ai-sdk/google";
 import prisma from "@/lib/db";
 
@@ -26,40 +26,74 @@ export const generateReview = inngest.createFunction(
             return {...data, token: account.accessToken}; 
         })
 
+        // Pure + cheap, so it's fine to recompute on each Inngest replay.
+        const { diff: filteredDiff, files: changedFiles, skippedFiles, truncatedFiles } = filterDiff(diff);
+
         const context = await step.run("retrieve-context", async () => {
-            const query = `${title}\n${description}`;
-            return await retrieveContext(query, `${owner}/${repo}`);
+            return await retrieveContextForPR(
+                `${owner}/${repo}`,
+                changedFiles,
+                `${title}\n${description}`
+            );
         })
 
         const review = await step.run("generate-ai-review", async () => {
-            const prompt = `You are an expert code reviewer. Analyse the following pull request and provide a detailed, constructive code review.
-            PR Title: ${title}
-            PR Description: ${description || "No description provided"}
-            
-            Context from codebase: 
-            ${context.join("\n\n")}
-            
-            Code Changes: 
-            \`\`\`
-            ${diff}
-            \`\`\` 
+            const contextText = context.length
+                ? context.map(f => `--- ${f.path} ---\n${f.content}`).join("\n\n")
+                : "None";
 
-            Please provide: 
-            1. **Walkthrough**: A file-by-file explanation of the changes.
-            2. **Sequence Diagram**: A Mermaid JS sequence diagram visualizing the flow of changes(if applicable). Use \`\`\`mermaid...\`\`\` block. **IMPORTANT**: Ensure the mermaid syntax is valid. Do not use special characters(like quotes, brances, parantheses) inside Note text or labels as it breaks rendering. Keep the diagram simple.
-            3. **Summary**: Brief overview.
-            4. **Strengths**: What was done well in the code?
-            5. **Issues**: Any potential bugs, security issues, or code smells?
-            6. **Suggestions**: Recommendations for improvement, if any.
-            7. **Poem**: A short, creative poem summarizing the code changes.
-            
-            Format your response in markdown.`;
+            const notes: string[] = [];
+            if (skippedFiles.length) {
+                notes.push(`Skipped (lockfiles / generated / binary): ${skippedFiles.map(f => `\`${f}\``).join(", ")}`);
+            }
+            if (truncatedFiles.length) {
+                notes.push(`Not reviewed (PR too large): ${truncatedFiles.map(f => `\`${f}\``).join(", ")}`);
+            }
+            const footer = notes.length ? `\n\n---\n<sub>${notes.join("<br/>")}</sub>` : "";
+
+            if (!filteredDiff.trim()) {
+                return `No reviewable code changes in this PR.${footer}`;
+            }
+
+            const prompt = `You are a senior engineer reviewing a pull request. Be concise and specific. Only report things that matter; do not pad the review.
+
+PR Title: ${title}
+PR Description: ${description || "No description provided"}
+
+Related code from the repository (for context only; do NOT review it):
+${contextText}
+
+Diff to review:
+\`\`\`diff
+${filteredDiff}
+\`\`\`
+
+Respond in GitHub-flavoured markdown with exactly these sections:
+
+### Summary
+2-4 sentences: what the PR does and your overall verdict.
+
+### Changes
+A markdown table with columns | File | Change |, one short line per file.
+
+### Issues
+A list of concrete problems: bugs, security issues, edge cases, performance problems, or clearly wrong code. Each item must use this format:
+- 🔴 / 🟡 / 🟢 **\`path/to/file.ext:LINE\`** - what is wrong and why it matters. Suggested fix, with a short code snippet if helpful.
+Severity: 🔴 = bug or security issue that should block merge, 🟡 = should fix, 🟢 = minor / nit.
+Each diff line is prefixed with its line number in the new file (e.g. "L42"); use those numbers. Removed lines have no number - reference the nearest numbered line. Order by severity, most severe first.
+If there are no real issues, write "No issues found." Do not invent issues to fill this section.
+
+### Flow Diagram
+ONLY include this section if the PR changes control flow across multiple functions, modules or services (e.g. a new API flow, auth flow, data pipeline). For UI, copy, styling, config or single-function changes, omit this section entirely, including its heading.
+If included, use a \`\`\`mermaid sequenceDiagram block with only valid syntax: arrows must be ->> or -->> only, participant names must be single words, and message text must not contain quotes, brackets, parentheses, colons or semicolons.
+
+Do not add any other sections, praise, or closing remarks.`;
 
             const {text} = await generateText({
                 model: google("gemini-2.5-flash"),
                 prompt
             })
-            return text;
+            return text + footer;
         })
         await step.run("post-comment", async () => {
             await postReviewComment(token as string, owner, repo, prNumber, review);

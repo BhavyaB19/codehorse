@@ -1,4 +1,4 @@
-import { reviewPullRequest } from "@/module/ai/actions";
+import { reindexMergedPullRequest, reviewPullRequest } from "@/module/ai/actions";
 import { NextResponse, NextRequest } from "next/server";
 
 export async function POST(req: NextRequest) {
@@ -23,6 +23,17 @@ export async function POST(req: NextRequest) {
                     console.log(`Review requested for ${repo} #${prNumber}`);
                 } catch (error) {
                     console.error(`Error requesting review for ${repo} #${prNumber}: ${error}`);
+                }
+            }
+
+            // Only re-index when merged into the default branch (that's what gets indexed).
+            const pr = body.pull_request;
+            if (action === "closed" && pr?.merged && pr.base?.ref === body.repository.default_branch) {
+                try {
+                    await reindexMergedPullRequest(owner, repoName, prNumber);
+                    console.log(`Re-index requested for ${repo} #${prNumber}`);
+                } catch (error) {
+                    console.error(`Error requesting re-index for ${repo} #${prNumber}: ${error}`);
                 }
             }
         }
