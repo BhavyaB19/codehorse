@@ -31,4 +31,8 @@ export const auth = betterAuth({
         secure: isHttps,
         sameSite: "lax",
     },
+    session: {
+        expiresIn: 60 * 60 * 24 * 15, // 15 days
+        updateAge: 60 * 60 * 24,      // extend at most once a day while in use
+    },
 });
