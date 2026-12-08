@@ -1,0 +1,30 @@
+# Local Postgres for development.
+#   docker compose up -d        # start
+#   npx prisma migrate deploy   # create/update tables
+#   docker compose down         # stop (data is kept in the volume)
+#   docker compose down -v      # stop and DELETE all local data
+#
+# Host port is 5433 (not 5432) so it doesn't clash with a locally installed Postgres.
+# DATABASE_URL=postgresql://postgres:postgres@localhost:5433/codehorse
+
+services:
+  db:
+    image: postgres:17
+    container_name: codehorse-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: codehorse
+    ports:
+      - "5433:5432"
+    volumes:
+      - codehorse-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d codehorse"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  codehorse-pgdata:
